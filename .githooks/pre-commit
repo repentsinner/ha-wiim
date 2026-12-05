@@ -1,0 +1,85 @@
+#!/usr/bin/env bash
+set -uo pipefail
+
+# Lint when a governance file is staged at any depth.
+# The shared script uses Git to select files through the ignore rules.
+staged=$(git diff --cached --name-only)
+if ! echo "$staged" | grep -qE '(^|/)(SPEC|ROADMAP|README|REQUIREMENTS|CHANGELOG)\.md$'; then
+  exit 0
+fi
+
+# The contract has one executable form, bundled with the notation plugin
+# (SPEC §spec:governance-lint), so the hook runs that rather than holding a
+# second copy of the checks. A git hook runs outside Claude Code, where
+# the plugin base dir is unset, so the installed plugin cache is searched
+# instead. GOVERNANCE_LINT overrides the search.
+#
+# Every installed version stays in the cache, so the hook runs the highest
+# one: fields compare as numbers (0.2.10 above 0.2.9), and a flat install
+# ranks below a versioned one. A `<version>-<commit>` directory is the copy
+# Claude Code activates for that release, so it outranks only its bare
+# `<version>` directory. The Codex cache is searched by the same rule.
+script="${GOVERNANCE_LINT:-}"
+if [ -z "$script" ]; then
+  script=$(
+    for candidate in \
+      "$HOME"/.claude/plugins/cache/*/notation/scripts/governance-lint.sh \
+      "$HOME"/.claude/plugins/cache/*/notation/*/scripts/governance-lint.sh \
+      "$HOME"/.codex/plugins/cache/*/*/*/plugins/notation/scripts/governance-lint.sh
+    do
+      [ -x "$candidate" ] || continue
+      version=""
+      IFS=/ read -ra parts <<< "${candidate#*/plugins/cache/}"
+      for part in "${parts[@]}"; do
+        [[ $part =~ ^[0-9]+(\.[0-9]+)*(-.+)?$ ]] && version="$part"
+      done
+      IFS=. read -r major minor patch _ <<< "${version%%-*}"
+      case "$version" in *-*) suffixed=1 ;; *) suffixed=0 ;; esac
+      printf '%s\t%s\t%s\t%s\t%s\n' \
+        "${major:-0}" "${minor:-0}" "${patch:-0}" "$suffixed" "$candidate"
+    done | sort -t "$(printf '\t')" -k1,1n -k2,2n -k3,3n -k4,4n | tail -n 1 | cut -f5-
+  )
+fi
+
+# Plugin absent: this checkout gets no early warning, which is a worse commit
+# experience but not a wrong one. CI runs the same script and is the authority.
+if [ -z "$script" ] || [ ! -x "$script" ]; then
+  echo "pre-commit: notation plugin not found, skipping governance lint (CI still enforces it)" >&2
+  exit 0
+fi
+
+# CI checks the README heading profile its caller workflow passes as
+# `readme-type`, so the hook reads it from there to run the same contract.
+# Empty skips the profile, as it does in CI.
+readme_type=$(
+  sed -nE "s/.*readme-type:[[:space:]]*[\"']?(library|application).*/\1/p" \
+    "$(git rev-parse --show-toplevel)"/.github/workflows/*.y*ml 2>/dev/null |
+    head -n 1
+)
+
+# Git hooks run with a minimal PATH and do not inherit an interactive shell,
+# so tools installed under $HOME are absent even when they work in a terminal.
+# Prime PATH with the usual places so the script resolves its linters instead
+# of skipping them: ~/.local/bin carries rumdl, uv and mise, and the
+# version-manager directories carry npx.
+for dir in \
+  "$HOME"/.local/bin \
+  "$HOME"/.cargo/bin \
+  "$HOME"/.nvm/versions/node/*/bin \
+  "$HOME"/.volta/bin \
+  "$HOME"/.local/share/fnm/node-versions/*/installation/bin \
+  /opt/homebrew/bin \
+  /usr/local/bin
+do
+  [ -d "$dir" ] || continue
+  case ":${PATH}:" in
+    *":${dir}:"*) ;;
+    *) PATH="${dir}:${PATH}" ;;
+  esac
+done
+export PATH
+
+# No --require-tools: the script skips a check whose tool is absent and runs
+# the rest, so a missing linter reports a notice instead of blocking the
+# commit. A real contract violation still fails, which is the point of a hook.
+exec "$script" --readme-type "$readme_type"

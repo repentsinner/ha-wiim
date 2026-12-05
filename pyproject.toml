@@ -1,0 +1,16 @@
+[project]
+name = "ha-wiim-extras"
+version = "0.1.0"
+description = "Home Assistant companion integration for WiiM/LinkPlay topology the first-party integration does not expose (wireless subwoofer pairing and DSP, stereo-pair channels, named groups, leadtime)."
+requires-python = ">=3.13"
+dependencies = []
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# Pure logic modules import standalone, without triggering the HA package
+# __init__ (which imports homeassistant). Point at the package directory so
+# `import commands` resolves the module directly.
+pythonpath = ["custom_components/wiim_extras"]
