@@ -52,6 +52,19 @@ class TestParsePairOwner:
         text = '{"uuid":"FEDCBA9876543210FEDCBA98"}'
         assert parse.is_paired_to(text, "") is False
 
+    def test_full_entry_shape_from_firmware(self):
+        # The owning main lists the sub with name/uuid/key/type/online/disable
+        # and pads the JSON with spaces; the substring scan still matches.
+        text = (
+            '{ "subwoofer": [ { "name": "Test Sub", '
+            '"uuid": "FEDCBA9876543210FEDCBA98", "key": "aKZrJGkd", '
+            '"type": "wireless", "online": 1, "disable": 0 } ] }'
+        )
+        assert parse.is_paired_to(text, SUB_UUID) is True
+
+    def test_empty_list_with_spaces_is_not_owner(self):
+        assert parse.is_paired_to('{ "subwoofer": [ ] }', SUB_UUID) is False
+
 
 class TestParseLpf:
     def test_reads_dsp_fields_as_ints(self):
@@ -77,6 +90,25 @@ class TestParseLpf:
 
     def test_malformed_json_returns_empty(self):
         assert parse.parse_lpf("garbage") == {}
+
+    def test_firmware_shape_floats_and_extra_fields(self):
+        # The firmware returns the DSP values as floats and mixes in fields
+        # the entities don't use. The parser coerces the known fields to int
+        # and drops the rest.
+        text = (
+            '{"status":1,"delay_main_sub":"1.0","plugged":1,"output_mode":1,'
+            '"cross":180.000000,"phase":0.000000,"level":0.000000,"mix_sub":1,'
+            '"main_filter":0,"sub_filter":1,"sub_delay":0.000000,"linein_delay":30.00}'
+        )
+        assert parse.parse_lpf(text) == {
+            "status": 1,
+            "cross": 180,
+            "phase": 0,
+            "level": 0,
+            "main_filter": 0,
+            "sub_filter": 1,
+            "sub_delay": 0,
+        }
 
 
 class TestCommandSucceeded:
