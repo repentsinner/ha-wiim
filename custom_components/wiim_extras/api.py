@@ -1,70 +1,89 @@
-"""Async LinkPlay HTTP API client for the subwoofer topology.
+"""Subwoofer control over the WiiM/LinkPlay HTTP API.
 
-Wraps the pure command builders in ``commands`` and the response parsers in
-``parse`` with aiohttp calls to ``https://<host>/httpapi.asp``. WiiM speakers
-serve this over HTTPS with a self-signed certificate, so the caller passes a
-session created with ``verify_ssl=False``.
+Transport, TLS and JSON decoding belong to the first-party ``wiim`` library's
+``WiimApiEndpoint`` — the same client the core ``wiim`` integration runs on.
+This client adds the subwoofer commands that library does not expose,
+building each one with ``commands`` and reading the decoded reply with
+``parse``. WiiM serves the API over HTTPS with a self-signed certificate, so
+each endpoint is built with ``verify_ssl=False``.
 
-The client holds no Home Assistant types; the coordinator owns that seam.
+One client serves a whole config entry, addressing the subwoofer and each
+candidate main by host, so it caches one endpoint per host.
 """
 
 from __future__ import annotations
 
-import asyncio
 import logging
 
-import aiohttp
+from aiohttp import ClientSession
+from wiim.consts import WiimHttpCommand
+from wiim.endpoint import WiimApiEndpoint
+from wiim.exceptions import WiimException
 
 from . import commands, parse
 
 _LOGGER = logging.getLogger(__name__)
 
+# WiiM serves the httpapi over TLS on the default HTTPS port.
+_HTTPS_PORT = 443
+
 
 class WiimApiError(Exception):
-    """Raised when a LinkPlay request fails to reach the device or returns an error."""
+    """Raised when a request fails to reach the device or it rejects a command."""
 
 
 class WiimSubClient:
-    """Talks to WiiM speakers over the local LinkPlay HTTP API.
+    """Issues subwoofer commands to WiiM speakers over the local HTTP API."""
 
-    One client serves a whole config entry: it addresses the subwoofer and
-    each candidate main by host, so it takes the target host per call rather
-    than binding to one device.
-    """
-
-    def __init__(self, session: aiohttp.ClientSession, timeout: float) -> None:
+    def __init__(self, session: ClientSession) -> None:
         self._session = session
-        self._timeout = timeout
+        self._endpoints: dict[str, WiimApiEndpoint] = {}
 
-    async def _get(self, host: str, command: str) -> str:
-        """Returns the raw body of one httpapi command, or raises WiimApiError."""
-        url = commands.command_url(host, command)
+    def _endpoint(self, host: str) -> WiimApiEndpoint:
+        """Returns a cached endpoint for one host, building it on first use."""
+        endpoint = self._endpoints.get(host)
+        if endpoint is None:
+            endpoint = WiimApiEndpoint(
+                protocol="https",
+                port=_HTTPS_PORT,
+                endpoint=host,
+                session=self._session,
+                verify_ssl=False,
+            )
+            self._endpoints[host] = endpoint
+        return endpoint
+
+    async def _json(self, host: str, command: str) -> dict:
+        """Returns the decoded JSON reply to one command, or raises WiimApiError."""
         try:
-            async with asyncio.timeout(self._timeout):
-                async with self._session.get(url) as response:
-                    response.raise_for_status()
-                    return await response.text()
-        except (aiohttp.ClientError, asyncio.TimeoutError) as err:
+            return await self._endpoint(host).json_request(command)
+        except WiimException as err:
             raise WiimApiError(f"request to {host} failed: {err}") from err
+
+    async def _ok(self, host: str, command: str) -> None:
+        """Sends a command that must answer OK, raising WiimApiError otherwise."""
+        try:
+            await self._endpoint(host).request(command)
+        except WiimException as err:
+            raise WiimApiError(f"command to {host} rejected: {err}") from err
 
     async def status_ex(self, host: str) -> dict[str, str | None]:
         """Returns the device's UUID and name from getStatusEx."""
-        return parse.parse_status_ex(await self._get(host, "getStatusEx"))
+        data = await self._json(host, WiimHttpCommand.DEVICE_STATUS)
+        return parse.parse_status_ex(data)
 
     async def is_pair_owner(self, main_host: str, sub_uuid: str) -> bool:
         """Returns whether this main currently owns the given subwoofer."""
-        body = await self._get(main_host, commands.get_pair_info_command())
-        return parse.is_paired_to(body, sub_uuid)
+        info = await self._json(main_host, commands.get_pair_info_command())
+        return parse.is_paired_to(info, sub_uuid)
 
     async def get_lpf(self, sub_host: str) -> dict[str, int]:
         """Returns the subwoofer's DSP fields from getSubLPF."""
-        return parse.parse_lpf(await self._get(sub_host, commands.get_lpf_command()))
+        return parse.parse_lpf(await self._json(sub_host, commands.get_lpf_command()))
 
     async def set_lpf(self, sub_host: str, field: str, value: int) -> None:
         """Writes one DSP field to the subwoofer, raising on a failure reply."""
-        body = await self._get(sub_host, commands.set_lpf_command(field, value))
-        if not parse.command_succeeded(body):
-            raise WiimApiError(f"setSubLPF {field} rejected by {sub_host}: {body!r}")
+        await self._ok(sub_host, commands.set_lpf_command(field, value))
 
     async def pair(
         self, sub_host: str, main_ip: str, main_name: str, main_uuid: str
@@ -73,10 +92,7 @@ class WiimSubClient:
 
         The command goes to the subwoofer; its payload describes the main.
         """
-        command = commands.pair_command(main_ip, main_name, main_uuid)
-        body = await self._get(sub_host, command)
-        if not parse.command_succeeded(body):
-            raise WiimApiError(f"subwooferPair rejected by {sub_host}: {body!r}")
+        await self._ok(sub_host, commands.pair_command(main_ip, main_name, main_uuid))
 
     async def forget(self, main_host: str, sub_uuid: str) -> None:
         """Unpairs the subwoofer, sending the forget command to its main.
@@ -85,6 +101,7 @@ class WiimSubClient:
         logged, not raised, so an unpair of an already-unpaired sub is a
         no-op rather than an error.
         """
-        body = await self._get(main_host, commands.forget_command(sub_uuid))
-        if not parse.command_succeeded(body):
-            _LOGGER.debug("subwooferForget on %s returned %r", main_host, body)
+        try:
+            await self._endpoint(main_host).request(commands.forget_command(sub_uuid))
+        except WiimException as err:
+            _LOGGER.debug("subwooferForget on %s returned non-OK: %s", main_host, err)

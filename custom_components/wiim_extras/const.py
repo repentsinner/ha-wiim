@@ -17,9 +17,6 @@ UNPAIRED: Final = "unpaired"
 # and sensor honest when the WiiM app moves the sub out from under us.
 UPDATE_INTERVAL_SECONDS: Final = 30
 
-# Per-request ceiling for the local HTTP API, which can stall on a busy link.
-REQUEST_TIMEOUT_SECONDS: Final = 10
-
 
 class DspField:
     """One getSubLPF/setSubLPF DSP field exposed as a number entity.

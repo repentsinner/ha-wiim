@@ -13,7 +13,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .api import WiimSubClient
-from .const import CONF_HOST, CONF_MAINS, REQUEST_TIMEOUT_SECONDS
+from .const import CONF_HOST, CONF_MAINS
 from .coordinator import WiimSubCoordinator
 
 type WiimExtrasConfigEntry = ConfigEntry[WiimSubCoordinator]
@@ -28,10 +28,10 @@ PLATFORMS: list[Platform] = [
 
 async def async_setup_entry(hass: HomeAssistant, entry: WiimExtrasConfigEntry) -> bool:
     """Set up WiiM Extras from a config entry."""
-    # WiiM serves the httpapi over HTTPS with a self-signed certificate, so
-    # the shared session must skip verification.
-    session = async_get_clientsession(hass, verify_ssl=False)
-    client = WiimSubClient(session, REQUEST_TIMEOUT_SECONDS)
+    # The wiim endpoint disables TLS verification per request for WiiM's
+    # self-signed certificate, so the default shared session is fine.
+    session = async_get_clientsession(hass)
+    client = WiimSubClient(session)
 
     coordinator = WiimSubCoordinator(
         hass,

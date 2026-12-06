@@ -112,8 +112,3 @@ def set_lpf_command(field: str, value: object) -> str:
     sub_delay.
     """
     return f"{SET_LPF}{field}:{value}"
-
-
-def command_url(host: str, command: str) -> str:
-    """Returns the full HTTPS httpapi URL carrying ``command`` for ``host``."""
-    return f"https://{host}/httpapi.asp?command={command}"

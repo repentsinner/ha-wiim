@@ -10,7 +10,7 @@ from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .api import WiimApiError, WiimSubClient
-from .const import CONF_HOST, CONF_MAINS, DOMAIN, REQUEST_TIMEOUT_SECONDS
+from .const import CONF_HOST, CONF_MAINS, DOMAIN
 
 STEP_USER_SCHEMA = vol.Schema(
     {
@@ -39,8 +39,8 @@ class WiimExtrasConfigFlow(ConfigFlow, domain=DOMAIN):
             if not mains:
                 errors[CONF_MAINS] = "no_mains"
             else:
-                session = async_get_clientsession(self.hass, verify_ssl=False)
-                client = WiimSubClient(session, REQUEST_TIMEOUT_SECONDS)
+                session = async_get_clientsession(self.hass)
+                client = WiimSubClient(session)
                 try:
                     sub = await client.status_ex(host)
                 except WiimApiError:

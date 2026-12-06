@@ -93,11 +93,3 @@ class TestLpfCommands:
     def test_set_lpf_field_value(self):
         assert commands.set_lpf_command("cross", 80) == "setSubLPF:cross:80"
         assert commands.set_lpf_command("level", -3) == "setSubLPF:level:-3"
-
-
-class TestCommandUrl:
-    def test_https_httpapi_url(self):
-        assert (
-            commands.command_url("10.0.0.5", "multiroom:subwooferGetPairInfo")
-            == "https://10.0.0.5/httpapi.asp?command=multiroom:subwooferGetPairInfo"
-        )
