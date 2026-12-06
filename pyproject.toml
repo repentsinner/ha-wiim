@@ -2,11 +2,16 @@
 name = "ha-wiim-extras"
 version = "0.1.0"
 description = "Home Assistant companion integration for WiiM/LinkPlay topology the first-party integration does not expose (wireless subwoofer pairing and DSP, stereo-pair channels, named groups, leadtime)."
-requires-python = ">=3.13"
+# Matches Home Assistant 2026.12, which runs on Python 3.14.
+requires-python = ">=3.14.2"
 dependencies = []
 
 [dependency-groups]
-dev = ["pytest>=8"]
+# homeassistant and wiim are the runtime host and library (declared for HA in
+# manifest.json); they are dev dependencies here so pyright and the tests can
+# resolve the imports. homeassistant is pinned to the deployment's version so
+# the type check matches what runs; Dependabot's uv entry proposes bumps.
+dev = ["pytest>=8", "homeassistant==2026.12.0", "wiim>=0.4.1"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -14,3 +19,13 @@ testpaths = ["tests"]
 # __init__ (which imports homeassistant). Point at the package directory so
 # `import commands` resolves the module directly.
 pythonpath = ["custom_components/wiim_extras"]
+
+[tool.pyright]
+# The component is the type-check target. extraPaths mirrors pytest's
+# pythonpath so the tests' `import parse` / `import commands` resolve.
+include = ["custom_components", "tests"]
+extraPaths = ["custom_components/wiim_extras"]
+# Home Assistant entities override cached_property base members (available,
+# native_value, options, current_option) with plain properties by design, so
+# the incompatible-override check reports noise against that model.
+reportIncompatibleVariableOverride = false

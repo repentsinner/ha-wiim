@@ -1,0 +1,52 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "WiiM Extras",
+        "description": "Enter the subwoofer's host, and the candidate main speakers it can pair to as a comma-separated list of hosts.",
+        "data": {
+          "host": "Subwoofer host",
+          "mains": "Main speaker hosts"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Can't reach the subwoofer at that host.",
+      "no_mains": "Enter at least one main speaker host."
+    },
+    "abort": {
+      "already_configured": "This subwoofer is already set up."
+    }
+  },
+  "entity": {
+    "select": {
+      "paired_main": {
+        "name": "Paired main"
+      }
+    },
+    "sensor": {
+      "paired_main": {
+        "name": "Paired main"
+      }
+    },
+    "button": {
+      "unpair": {
+        "name": "Unpair"
+      }
+    },
+    "number": {
+      "dsp_cross": {
+        "name": "Crossover"
+      },
+      "dsp_level": {
+        "name": "Level"
+      },
+      "dsp_phase": {
+        "name": "Phase"
+      },
+      "dsp_sub_delay": {
+        "name": "Delay"
+      }
+    }
+  }
+}

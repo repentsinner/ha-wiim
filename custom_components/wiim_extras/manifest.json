@@ -1,0 +1,13 @@
+{
+  "domain": "wiim_extras",
+  "name": "WiiM Extras",
+  "codeowners": ["@repentsinner"],
+  "config_flow": true,
+  "dependencies": [],
+  "documentation": "https://github.com/repentsinner/ha-wiim",
+  "integration_type": "device",
+  "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/repentsinner/ha-wiim/issues",
+  "requirements": ["wiim>=0.4.1"],
+  "version": "0.1.0"
+}
