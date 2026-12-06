@@ -27,9 +27,7 @@ SET_LPF = "setSubLPF:"
 
 # Java URLEncoder.encode(s, "UTF-8") leaves these literal; space becomes '+';
 # every other byte becomes %XX over its UTF-8 encoding.
-_SAFE = frozenset(
-    "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789*-._"
-)
+_SAFE = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789*-._")
 
 
 def encode_param(value: str) -> str:
@@ -66,7 +64,9 @@ def normalize_uuid(value: str) -> str:
     return value[:24]
 
 
-def pair_command(main_ip: str, main_name: str, main_uuid: str, kind: str = "wireless") -> str:
+def pair_command(
+    main_ip: str, main_name: str, main_uuid: str, kind: str = "wireless"
+) -> str:
     """Returns the ``subwooferPair`` command to send to the subwoofer.
 
     The JSON describes the main speaker the sub pairs to. Field order matches

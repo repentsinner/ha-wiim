@@ -5,7 +5,6 @@ from __future__ import annotations
 from typing import Any
 
 import voluptuous as vol
-
 from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
@@ -57,5 +56,9 @@ class WiimExtrasConfigFlow(ConfigFlow, domain=DOMAIN):
                         )
 
         return self.async_show_form(
-            step_id="user", data_schema=STEP_USER_SCHEMA, errors=errors
+            step_id="user",
+            # Home Assistant types data_schema as its probatio schema; the
+            # integration builds a voluptuous schema, accepted at runtime.
+            data_schema=STEP_USER_SCHEMA,  # pyright: ignore[reportArgumentType]
+            errors=errors,
         )

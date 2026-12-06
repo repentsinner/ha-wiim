@@ -17,7 +17,15 @@ import json
 from typing import Any
 
 # DSP fields setSubLPF writes, so getSubLPF reads back through the same set.
-LPF_FIELDS = ("status", "cross", "phase", "level", "main_filter", "sub_filter", "sub_delay")
+LPF_FIELDS = (
+    "status",
+    "cross",
+    "phase",
+    "level",
+    "main_filter",
+    "sub_filter",
+    "sub_delay",
+)
 
 
 def parse_status_ex(data: dict[str, Any]) -> dict[str, str | None]:
@@ -60,6 +68,6 @@ def parse_lpf(data: dict[str, Any]) -> dict[str, int]:
             continue
         try:
             out[field] = int(float(data[field]))
-        except (TypeError, ValueError):
+        except TypeError, ValueError:
             continue
     return out

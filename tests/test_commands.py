@@ -45,7 +45,10 @@ class TestNormalizeUuid:
         assert commands.normalize_uuid(u) == u
 
     def test_longer_truncates_to_24(self):
-        assert commands.normalize_uuid("0123456789ABCDEF0123456789AB") == "0123456789ABCDEF01234567"
+        assert (
+            commands.normalize_uuid("0123456789ABCDEF0123456789AB")
+            == "0123456789ABCDEF01234567"
+        )
 
     def test_uuid_prefixed_form_is_stripped(self):
         src = "uuid:0123-4567-89AB-CDEF-0123-4567"

@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 from dataclasses import dataclass, field
 from datetime import timedelta
-import logging
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
@@ -80,7 +80,9 @@ class WiimSubCoordinator(DataUpdateCoordinator[SubState]):
         try:
             sub = await self.client.status_ex(self.sub_host)
         except WiimApiError as err:
-            raise ConfigEntryNotReady(f"subwoofer at {self.sub_host} unreachable: {err}") from err
+            raise ConfigEntryNotReady(
+                f"subwoofer at {self.sub_host} unreachable: {err}"
+            ) from err
         if not sub["uuid"]:
             raise ConfigEntryNotReady(f"subwoofer at {self.sub_host} reported no UUID")
         self.sub_uuid = sub["uuid"]
@@ -96,7 +98,9 @@ class WiimSubCoordinator(DataUpdateCoordinator[SubState]):
             if not info["uuid"]:
                 _LOGGER.warning("main at %s reported no UUID; skipping", host)
                 continue
-            mains.append(MainSpeaker(host=host, name=info["name"] or host, uuid=info["uuid"]))
+            mains.append(
+                MainSpeaker(host=host, name=info["name"] or host, uuid=info["uuid"])
+            )
         self.mains = mains
 
     def main_by_name(self, name: str) -> MainSpeaker | None:
@@ -124,6 +128,6 @@ class WiimSubCoordinator(DataUpdateCoordinator[SubState]):
                     state.lpf = await self.client.get_lpf(self.sub_host)
                 except WiimApiError as err:
                     _LOGGER.debug("getSubLPF poll failed: %s", err)
-        except asyncio.TimeoutError as err:
+        except TimeoutError as err:
             raise UpdateFailed(f"polling WiiM devices timed out: {err}") from err
         return state
